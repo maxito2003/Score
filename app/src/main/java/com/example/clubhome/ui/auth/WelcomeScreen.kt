@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,7 +33,7 @@ val BaseballNavy = Color(0xFF002266)
 @Composable
 fun WelcomeScreen(
     onNavigateToLogin: () -> Unit,
-    onNavigateToRegister: () -> Unit
+    onNavigateToRegister: () -> Unit,
 ) {
     Box(
         modifier = Modifier.fillMaxSize()
@@ -54,71 +53,66 @@ fun WelcomeScreen(
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Contenedor Superior: Texto VIVE, JUEGA, BÉISBOL + Imagen SULTAN + Imagen BINARY centrada abajo
+            // Contenedor Superior: Texto VIVE, JUEGA, BÉISBOL + Imagen BINARY centrada + Imagen SULTAN centrada abajo
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 36.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.Start
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.Start
-                    ) {
-                        Text(
-                            text = "VIVE,",
-                            textAlign = TextAlign.Start,
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontSize = 42.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color.White,
-                                letterSpacing = (-1).sp
-                            )
-                        )
-                        Text(
-                            text = "JUEGA",
-                            textAlign = TextAlign.Start,
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontSize = 42.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color.White,
-                                letterSpacing = (-1).sp
-                            )
-                        )
-                        Text(
-                            text = "BÉISBOL",
-                            textAlign = TextAlign.Start,
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontSize = 50.sp,
-                                fontWeight = FontWeight.Black,
-                                color = BaseballRed,
-                                letterSpacing = 0.sp
-                            )
-                        )
-                    }
-
-                    // Imagen Sultan al lado de VIVE, JUEGA BÉISBOL
-                    Image(
-                        painter = painterResource(id = R.drawable.sultan),
-                        contentDescription = "Imagen Sultan",
-                        modifier = Modifier.size(130.dp),
-                        contentScale = ContentScale.Fit
+                Text(
+                    text = "VIVE,",
+                    textAlign = TextAlign.Start,
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        letterSpacing = (-1).sp
                     )
-                }
+                )
+                Text(
+                    text = "JUEGA",
+                    textAlign = TextAlign.Start,
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        letterSpacing = (-1).sp
+                    )
+                )
+                Text(
+                    text = "BÉISBOL",
+                    textAlign = TextAlign.Start,
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontSize = 50.sp,
+                        fontWeight = FontWeight.Black,
+                        color = BaseballRed,
+                        letterSpacing = 0.sp
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Imagen BinaryWave centrada debajo de VIVE, JUEGA BÉISBOL
+                Image(
+                    painter = painterResource(id = R.drawable.binary),
+                    contentDescription = "Imagen BinaryWave",
+                    modifier = Modifier
+                        .height(65.dp)
+                        .fillMaxWidth(0.85f)
+                        .align(Alignment.CenterHorizontally),
+                    contentScale = ContentScale.Fit
+                )
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Imagen Binary abajo de VIVE, JUEGA BÉISBOL y Sultan, pero CENTRADO
+                // Imagen Sultan centrada en el pasto abajo de BinaryWave (Más grande y centrada)
                 Image(
-                    painter = painterResource(id = R.drawable.binary),
-                    contentDescription = "Imagen Binary",
+                    painter = painterResource(id = R.drawable.sultan),
+                    contentDescription = "Imagen Sultan",
                     modifier = Modifier
-                        .height(70.dp)
-                        .fillMaxWidth(0.85f),
+                        .size(175.dp)
+                        .align(Alignment.CenterHorizontally),
                     contentScale = ContentScale.Fit
                 )
             }
@@ -127,7 +121,7 @@ fun WelcomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 48.dp),
+                    .padding(bottom = 36.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Button(

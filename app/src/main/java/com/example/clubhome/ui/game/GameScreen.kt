@@ -44,8 +44,8 @@ import com.example.clubhome.ui.auth.BaseballRed
 import com.example.clubhome.ui.components.BaseAnnotationDialog
 import com.example.clubhome.ui.components.BaseballDiamond
 import com.example.clubhome.ui.components.BaseballScoreboard
-import com.example.clubhome.ui.components.getActiveBatterName
 import com.example.clubhome.ui.players.PlayersViewModel
+import com.example.clubhome.ui.teams.TEAM_CATEGORIES
 import com.example.clubhome.ui.teams.TeamsViewModel
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +85,12 @@ data class LineupDataPayload(
     val balls: Int = 0,
     val strikes: Int = 0,
     val outs: Int = 0,
+    val pitchCount: Int = 0,
+    val currentInning: Int = 1,
+    val team1BatterIndex: Int = 0,
+    val team2BatterIndex: Int = 0,
+    val team1PitcherIndex: Int = 0,
+    val team2PitcherIndex: Int = 0,
     val homeRunMessage: String? = null,
     val homeRunTimestamp: Long = 0L
 )
@@ -99,6 +105,53 @@ data class PlayerLineup(
 )
 
 val BASEBALL_POSITIONS = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")
+
+fun getActiveBatterName(
+    activeLineup: List<PlayerLineup>,
+    team1Lineup: List<PlayerLineup> = emptyList(),
+    team2Lineup: List<PlayerLineup> = emptyList()
+): String {
+    fun isDh(pos: String): Boolean {
+        val clean = pos.trim()
+        return clean == "10" || clean.equals("DH", ignoreCase = true) || clean.startsWith("10")
+    }
+
+    fun hasValidName(p: PlayerLineup): Boolean {
+        return !p.substituteName.isNullOrBlank() || (p.name != "Seleccionar" && p.name.isNotBlank())
+    }
+
+    val dhInActive = activeLineup.filter { isDh(it.position) && hasValidName(it) }
+    if (dhInActive.isNotEmpty()) {
+        val lastDh = dhInActive.last()
+        return if (!lastDh.substituteName.isNullOrBlank()) {
+            lastDh.substituteName
+        } else {
+            lastDh.name
+        }
+    }
+
+    val dhInTeam1 = team1Lineup.filter { isDh(it.position) && hasValidName(it) }
+    if (dhInTeam1.isNotEmpty()) {
+        val lastDh = dhInTeam1.last()
+        return if (!lastDh.substituteName.isNullOrBlank()) {
+            lastDh.substituteName
+        } else {
+            lastDh.name
+        }
+    }
+
+    val dhInTeam2 = team2Lineup.filter { isDh(it.position) && hasValidName(it) }
+    if (dhInTeam2.isNotEmpty()) {
+        val lastDh = dhInTeam2.last()
+        return if (!lastDh.substituteName.isNullOrBlank()) {
+            lastDh.substituteName
+        } else {
+            lastDh.name
+        }
+    }
+
+    return "--"
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,9 +179,14 @@ fun GameScreen(
     val isLoadingPlayers by playersViewModel.isLoading.collectAsState()
     val teamsList by teamsViewModel.teams.collectAsState()
 
+    val activeTeamId = if (gameViewModel.selectedTeam == 1) gameViewModel.team1Id else gameViewModel.team2Id
     val activeTeamName = if (gameViewModel.selectedTeam == 1) gameViewModel.team1Name else gameViewModel.team2Name
-    val activeTeam = remember(teamsList, activeTeamName) {
-        teamsList.find { it.name.equals(activeTeamName, ignoreCase = true) }
+    val activeTeam = remember(teamsList, activeTeamName, activeTeamId) {
+        if (!activeTeamId.isNullOrEmpty()) {
+            teamsList.find { it.id == activeTeamId }
+        } else {
+            teamsList.find { it.name.equals(activeTeamName, ignoreCase = true) }
+        }
     }
     val registeredPlayerNames by remember(playersList, activeTeam) {
         derivedStateOf {
@@ -160,13 +218,14 @@ fun GameScreen(
             gameViewModel.currentMode = modeTitle
             gameViewModel.currentMatchId = null
             gameViewModel.team1Name = "Local"
+            gameViewModel.team1Id = null
             gameViewModel.team2Name = "Visitante"
+            gameViewModel.team2Id = null
             gameViewModel.team1Hits = 0
             gameViewModel.team2Hits = 0
             gameViewModel.team1Errors = 0
             gameViewModel.team2Errors = 0
-            gameViewModel.team1Outs = 0
-            gameViewModel.team2Outs = 0
+            gameViewModel.outs = 0
             gameViewModel.team1HomeRuns = 0
             gameViewModel.team2HomeRuns = 0
             gameViewModel.elapsedSeconds = 0
@@ -250,10 +309,9 @@ fun GameScreen(
 
     val currentHits = if (gameViewModel.selectedTeam == 1) gameViewModel.team1Hits else gameViewModel.team2Hits
     val currentErrors = if (gameViewModel.selectedTeam == 1) gameViewModel.team1Errors else gameViewModel.team2Errors
-    val currentOuts = if (gameViewModel.selectedTeam == 1) gameViewModel.team1Outs else gameViewModel.team2Outs
+    val currentOuts = gameViewModel.outs
     val currentHomeRuns = if (gameViewModel.selectedTeam == 1) gameViewModel.team1HomeRuns else gameViewModel.team2HomeRuns
     val currentOpenRuns = if (gameViewModel.selectedTeam == 1) openRunsTeam1 else openRunsTeam2
-    val currentClosedRuns = if (gameViewModel.selectedTeam == 1) closedRunsTeam1 else closedRunsTeam2
 
     fun syncToSupabase(status: String = "LIVE") {
         val codeToSync = gameViewModel.matchCode ?: gameViewModel.generateMatchCode()
@@ -265,6 +323,12 @@ fun GameScreen(
             balls = gameViewModel.balls,
             strikes = gameViewModel.strikes,
             outs = currentOuts,
+            pitchCount = gameViewModel.pitchCount,
+            currentInning = gameViewModel.currentInning,
+            team1BatterIndex = gameViewModel.team1BatterIndex,
+            team2BatterIndex = gameViewModel.team2BatterIndex,
+            team1PitcherIndex = gameViewModel.team1PitcherIndex,
+            team2PitcherIndex = gameViewModel.team2PitcherIndex,
             homeRunMessage = gameViewModel.homeRunMessage,
             homeRunTimestamp = gameViewModel.homeRunTimestamp
         )
@@ -272,7 +336,7 @@ fun GameScreen(
 
         val totalHits = gameViewModel.team1Hits + gameViewModel.team2Hits
         val totalErrors = gameViewModel.team1Errors + gameViewModel.team2Errors
-        val totalOuts = gameViewModel.team1Outs + gameViewModel.team2Outs
+        val totalOuts = gameViewModel.outs
         val totalHomeRuns = gameViewModel.team1HomeRuns + gameViewModel.team2HomeRuns
         val totalClosedRuns = (gameViewModel.team1Lineup.sumOf { p -> p.innings.count { it.isClosedRun } }) +
                               (gameViewModel.team2Lineup.sumOf { p -> p.innings.count { it.isClosedRun } })
@@ -542,39 +606,94 @@ fun GameScreen(
                 }
 
                 // MARCADOR LED DE BÉISBOL RETRO
-                val activeBatter = getActiveBatterName(activeLineup, gameViewModel.team1Lineup, gameViewModel.team2Lineup)
+                val activeBatterIndex = if (gameViewModel.selectedTeam == 1) gameViewModel.team1BatterIndex else gameViewModel.team2BatterIndex
+                val currentBatterPlayer = activeLineup.getOrNull(activeBatterIndex)
+                val activeBatter = if (currentBatterPlayer != null && !currentBatterPlayer.name.isBlank() && currentBatterPlayer.name != "Seleccionar") {
+                    val name = if (!currentBatterPlayer.substituteName.isNullOrBlank()) currentBatterPlayer.substituteName else currentBatterPlayer.name
+                    "${currentBatterPlayer.position}. $name"
+                } else {
+                    "Bat #${activeBatterIndex + 1}"
+                }
+
+                // LANZADOR (Equipo contrario)
+                val (opposingLineup, opposingPitcherIdx) = if (gameViewModel.selectedTeam == 1) {
+                    Pair(gameViewModel.team2Lineup, gameViewModel.team2PitcherIndex)
+                } else {
+                    Pair(gameViewModel.team1Lineup, gameViewModel.team1PitcherIndex)
+                }
+
+                val activePitcherIndex = if (opposingPitcherIdx in opposingLineup.indices) {
+                    opposingPitcherIdx
+                } else {
+                    val pos1Index = opposingLineup.indexOfFirst { it.position == "1" }
+                    if (pos1Index != -1) pos1Index else 0
+                }
+
+                val currentPitcherPlayer = opposingLineup.getOrNull(activePitcherIndex)
+                val activePitcher = if (currentPitcherPlayer != null && !currentPitcherPlayer.name.isBlank() && currentPitcherPlayer.name != "Seleccionar") {
+                    val name = if (!currentPitcherPlayer.substituteName.isNullOrBlank()) currentPitcherPlayer.substituteName else currentPitcherPlayer.name
+                    "${currentPitcherPlayer.position}. $name"
+                } else {
+                    "Pit #${activePitcherIndex + 1}"
+                }
 
                 BaseballScoreboard(
                     homeTeamName = gameViewModel.team1Name,
                     awayTeamName = gameViewModel.team2Name,
                     team1Lineup = gameViewModel.team1Lineup,
                     team2Lineup = gameViewModel.team2Lineup,
+                    team1Runs = closedRunsTeam1,
+                    team2Runs = closedRunsTeam2,
                     team1Hits = gameViewModel.team1Hits,
                     team2Hits = gameViewModel.team2Hits,
                     team1Errors = gameViewModel.team1Errors,
                     team2Errors = gameViewModel.team2Errors,
+                    homeRuns = currentHomeRuns,
+                    pitchCount = gameViewModel.pitchCount,
+                    currentInning = gameViewModel.currentInning,
                     totalInnings = gameViewModel.totalInnings,
                     balls = gameViewModel.balls,
                     strikes = gameViewModel.strikes,
                     outs = currentOuts,
                     activeBatterName = activeBatter,
+                    activePitcherName = activePitcher,
                     homeRunMessage = gameViewModel.homeRunMessage,
                     homeRunTimestamp = gameViewModel.homeRunTimestamp,
                     isCoachMode = true,
+                    onNextBatter = {
+                        gameViewModel.advanceBatter()
+                        syncToSupabase()
+                    },
+                    onPreviousBatter = {
+                        gameViewModel.previousBatter()
+                        syncToSupabase()
+                    },
+                    onNextPitcher = {
+                        gameViewModel.advancePitcher()
+                        syncToSupabase()
+                    },
+                    onPreviousPitcher = {
+                        gameViewModel.previousPitcher()
+                        syncToSupabase()
+                    },
                     onAdjustBalls = { delta ->
-                        gameViewModel.balls = (gameViewModel.balls + delta).coerceIn(0, 3)
+                        gameViewModel.balls = (gameViewModel.balls + delta).coerceAtLeast(0)
                         syncToSupabase()
                     },
                     onAdjustStrikes = { delta ->
-                        gameViewModel.strikes = (gameViewModel.strikes + delta).coerceIn(0, 2)
+                        gameViewModel.strikes = (gameViewModel.strikes + delta).coerceAtLeast(0)
                         syncToSupabase()
                     },
                     onAdjustOuts = { delta ->
-                        if (gameViewModel.selectedTeam == 1) {
-                            gameViewModel.team1Outs = (gameViewModel.team1Outs + delta).coerceIn(0, 2)
-                        } else {
-                            gameViewModel.team2Outs = (gameViewModel.team2Outs + delta).coerceIn(0, 2)
-                        }
+                        gameViewModel.outs = (gameViewModel.outs + delta).coerceAtLeast(0)
+                        syncToSupabase()
+                    },
+                    onAdjustPitches = { delta ->
+                        gameViewModel.pitchCount = (gameViewModel.pitchCount + delta).coerceAtLeast(0)
+                        syncToSupabase()
+                    },
+                    onAdjustInning = { delta ->
+                        gameViewModel.currentInning = (gameViewModel.currentInning + delta).coerceIn(1, 20)
                         syncToSupabase()
                     },
                     onAdjustHits = { delta ->
@@ -622,11 +741,13 @@ fun GameScreen(
                         },
                         onTeamSelected = { selected ->
                             gameViewModel.team1Name = selected.name
+                            gameViewModel.team1Id = selected.id
                             gameViewModel.selectedTeam = 1
                             syncToSupabase()
                         },
                         onCustomNameEntered = { customName ->
                             gameViewModel.team1Name = customName
+                            gameViewModel.team1Id = null
                             gameViewModel.selectedTeam = 1
                             syncToSupabase()
                         }
@@ -643,11 +764,13 @@ fun GameScreen(
                         },
                         onTeamSelected = { selected ->
                             gameViewModel.team2Name = selected.name
+                            gameViewModel.team2Id = selected.id
                             gameViewModel.selectedTeam = 2
                             syncToSupabase()
                         },
                         onCustomNameEntered = { customName ->
                             gameViewModel.team2Name = customName
+                            gameViewModel.team2Id = null
                             gameViewModel.selectedTeam = 2
                             syncToSupabase()
                         }
@@ -1294,6 +1417,7 @@ fun TeamDropdownButton(
     onCustomNameEntered: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var selectedCategoryFilter by remember { mutableStateOf<String?>(null) }
     var showCustomNameDialog by remember { mutableStateOf(false) }
     var customNameInput by remember { mutableStateOf("") }
 
@@ -1323,7 +1447,10 @@ fun TeamDropdownButton(
                 )
 
                 IconButton(
-                    onClick = { expanded = true },
+                    onClick = {
+                        selectedCategoryFilter = null
+                        expanded = true
+                    },
                     modifier = Modifier.size(24.dp)
                 ) {
                     Icon(
@@ -1337,7 +1464,10 @@ fun TeamDropdownButton(
 
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false },
+            onDismissRequest = {
+                expanded = false
+                selectedCategoryFilter = null
+            },
             modifier = Modifier
                 .heightIn(max = 280.dp)
                 .background(LightCardBg)
@@ -1348,31 +1478,63 @@ fun TeamDropdownButton(
                     customNameInput = if (teamName != "Local" && teamName != "Visitante") teamName else ""
                     showCustomNameDialog = true
                     expanded = false
+                    selectedCategoryFilter = null
                 }
             )
             HorizontalDivider(color = CardBorderColor)
 
-            if (teamsList.isEmpty()) {
-                DropdownMenuItem(
-                    text = { Text("Sin equipos registrados", color = Color.Gray) },
-                    enabled = false,
-                    onClick = {}
+            if (selectedCategoryFilter == null) {
+                Text(
+                    text = "Selecciona la Categoría:",
+                    color = DarkNavy,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
-            } else {
-                teamsList.forEach { team ->
+                TEAM_CATEGORIES.forEach { category ->
                     DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = team.name,
-                                color = DarkNavy,
-                                fontWeight = FontWeight.Medium
-                            )
-                        },
+                        text = { Text("📁 $category", color = DarkNavy, fontWeight = FontWeight.SemiBold) },
                         onClick = {
-                            onTeamSelected(team)
-                            expanded = false
+                            selectedCategoryFilter = category
                         }
                     )
+                }
+            } else {
+                DropdownMenuItem(
+                    text = { Text("⬅️ Cambiar categoría", color = Color(0xFF1565C0), fontWeight = FontWeight.Bold) },
+                    onClick = {
+                        selectedCategoryFilter = null
+                    }
+                )
+                HorizontalDivider(color = CardBorderColor)
+
+                val filtered = teamsList.filter { team ->
+                    team.category.equals(selectedCategoryFilter, ignoreCase = true)
+                }
+
+                if (filtered.isEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text("Sin equipos en $selectedCategoryFilter", color = Color.Gray) },
+                        enabled = false,
+                        onClick = {}
+                    )
+                } else {
+                    filtered.forEach { team ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = team.name,
+                                    color = DarkNavy,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            },
+                            onClick = {
+                                onTeamSelected(team)
+                                expanded = false
+                                selectedCategoryFilter = null
+                            }
+                        )
+                    }
                 }
             }
         }

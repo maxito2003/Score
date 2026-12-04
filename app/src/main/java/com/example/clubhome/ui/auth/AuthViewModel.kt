@@ -194,27 +194,21 @@ class AuthViewModel(
         Log.d("AuthViewModel", "Detalle técnico del error: ${e::class.java.simpleName} - $msg")
 
         return when {
-            // Error de confirmación de correo
             fullError.contains("email_not_confirmed") || fullError.contains("email not confirmed") ->
                 "Tu correo no ha sido confirmado. Revisa tu bandeja de entrada o desactiva 'Confirm email' en tu panel de Supabase."
 
-            // Credenciales inválidas
             fullError.contains("invalid login credentials") || fullError.contains("invalid_credentials") || fullError.contains("invalid_grant") ->
                 "Correo o contraseña incorrectos. Verifica tus datos."
 
-            // Usuario existente
             fullError.contains("user already registered") || fullError.contains("user_already_exists") || fullError.contains("already exists") ->
                 "Este correo ya está registrado. Intenta iniciar sesión."
 
-            // Error de conexión a Internet / Servidor
             fullError.contains("unknownhostexception") || fullError.contains("unable to resolve host") || fullError.contains("connectexception") || fullError.contains("timeout") ->
                 "Error de conexión. Verifica que tengas acceso a Internet."
 
-            // Errores de Base de datos / Triggers / RLS
             fullError.contains("row-level security") || fullError.contains("rls") || fullError.contains("database error") ->
                 "Error en el servidor al registrar los datos del usuario. Revisa las políticas RLS en Supabase."
 
-            // Mensaje por defecto incluyendo un fragmento legible si está disponible
             else -> if (msg.isNotBlank() && msg.length < 100) "Error: $msg" else "Ocurrió un error al procesar tu solicitud. Intenta nuevamente."
         }
     }

@@ -19,15 +19,13 @@ import com.example.clubhome.ui.auth.*
 import com.example.clubhome.ui.game.GameScreen
 import com.example.clubhome.ui.game.GameViewModel
 import com.example.clubhome.ui.home.HomeScreen
-import com.example.clubhome.ui.matches.FinishedGameDetailScreen
-import com.example.clubhome.ui.matches.FinishedGamesListScreen
-import com.example.clubhome.ui.matches.LiveMatchesScreen
-import com.example.clubhome.ui.matches.MatchStatsScreen
+import com.example.clubhome.ui.matches.*
 import com.example.clubhome.ui.players.PlayersScreen
 import com.example.clubhome.ui.splash.SplashScreen
 import com.example.clubhome.ui.stats.PlayerStatsScreen
 import com.example.clubhome.ui.teams.TeamsScreen
 import com.example.clubhome.ui.theme.CLUBHOMETheme
+import com.example.clubhome.utils.AppUpdateChecker
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,8 +33,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             CLUBHOMETheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFCBE3F7)) {
-                    ClubHomeApp()
+                Surface(modifier = Modifier.fillMaxSize(), color = Color.White) {
+                    AppUpdateChecker {
+                        ClubHomeApp()
+                    }
                 }
             }
         }

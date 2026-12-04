@@ -11,8 +11,8 @@ import kotlinx.serialization.json.Json
 
 object SupabaseClientManager {
 
-    private const val SUPABASE_URL = "https://ksrqhboslyakdyribqzr.supabase.co"
-    private const val SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtzcnFoYm9zbHlha2R5cmlicXpyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAyMTM0MDQsImV4cCI6MjEwNTc4OTQwNH0.H0UG--nHAXeEsKynh6jrbpzkGteIWYNl-GceKluVTwk"
+    private const val SUPABASE_URL = "https://xcvyiggritlkmjnnusqp.supabase.co"
+    private const val SUPABASE_KEY = "sb_publishable_x9LICk13xzE_jxokzzFwtg_SO-7_Iie"
 
     val client: SupabaseClient by lazy {
         createSupabaseClient(

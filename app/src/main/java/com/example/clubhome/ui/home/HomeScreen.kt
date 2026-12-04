@@ -39,7 +39,7 @@ fun HomeScreen(
     userName: String?,
     onLeagueClick: () -> Unit,
     onPersonalClick: () -> Unit,
-    onViewMatchesClick: () -> Unit,
+    onViewMatchesClick: () -> Unit = {},
     onSignOutClick: () -> Unit
 ) {
     Box(
@@ -174,40 +174,6 @@ fun HomeScreen(
             ) {
                 Text(
                     text = "Personal",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // Pregunta "¿Quieres ver un partido?"
-            Text(
-                text = "¿Quieres ver un partido?",
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontStyle = FontStyle.Italic,
-                    color = Color.Black
-                )
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Botón Ver partidos (Azul Tema)
-            Button(
-                onClick = onViewMatchesClick,
-                modifier = Modifier
-                    .fillMaxWidth(0.8f)
-                    .height(55.dp),
-                shape = RoundedCornerShape(30.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF1565C0),
-                    contentColor = Color.White
-                )
-            ) {
-                Text(
-                    text = "Ver partidos",
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold
                 )

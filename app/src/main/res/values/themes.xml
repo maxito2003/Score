@@ -4,15 +4,15 @@
     <style name="Theme.CLUBHOME" parent="Theme.Score" />
 
     <style name="Theme.Score" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/icon_background</item>
-        <item name="android:statusBarColor">@color/icon_background</item>
-        <item name="android:navigationBarColor">@color/icon_background</item>
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">@android:color/white</item>
+        <item name="android:navigationBarColor">@android:color/white</item>
     </style>
 
     <style name="Theme.Score.Splash" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/icon_background</item>
-        <item name="android:statusBarColor">@color/icon_background</item>
-        <item name="android:navigationBarColor">@color/icon_background</item>
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">@android:color/white</item>
+        <item name="android:navigationBarColor">@android:color/white</item>
     </style>
 
 </resources>

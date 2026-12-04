@@ -21,30 +21,28 @@ fun SplashScreen(
     onSplashFinished: (String) -> Unit
 ) {
     LaunchedEffect(Unit) {
-        val session = try {
+        var destination = "welcome"
+        try {
             SupabaseClientManager.client.auth.awaitInitialization()
-            SupabaseClientManager.client.auth.currentSessionOrNull()
-        } catch (e: Exception) {
-            SupabaseClientManager.client.auth.currentSessionOrNull()
+            val currentUser = SupabaseClientManager.client.auth.currentUserOrNull()
+            if (currentUser != null) {
+                destination = "home"
+            }
+        } catch (_: Exception) {
         }
 
         delay(300L)
-
-        if (session != null) {
-            onSplashFinished("home")
-        } else {
-            onSplashFinished("welcome")
-        }
+        onSplashFinished(destination)
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFCBE3F7)),
+            .background(Color.White),
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painter = painterResource(id = R.drawable.iconoappgrande),
+            painter = painterResource(id = R.drawable.splash_background),
             contentDescription = "Pantalla de inicio Score",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -34,6 +35,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.clubhome.data.model.Player
 import com.example.clubhome.data.model.Team
+import com.example.clubhome.ui.teams.TEAM_CATEGORIES
 import com.example.clubhome.ui.teams.TeamsViewModel
 
 val SkyBlueBackground = Color(0xFFCBE3F7)
@@ -55,19 +57,27 @@ fun PlayersScreen(
     val teamsList by teamsViewModel.teams.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
+    var selectedCategory by remember { mutableStateOf("Sin Categoría") }
     var selectedTeam by remember { mutableStateOf<Team?>(null) }
     var expandedDropdown by remember { mutableStateOf(false) }
 
     var isAddingPlayer by remember { mutableStateOf(false) }
     var editingPlayer by remember { mutableStateOf<Player?>(null) }
     var playerToDelete by remember { mutableStateOf<Player?>(null) }
+
     LaunchedEffect(key1 = mode) {
         teamsViewModel.loadTeams(groupId = mode)
     }
 
-    LaunchedEffect(teamsList) {
-        if (selectedTeam == null && teamsList.isNotEmpty()) {
-            val initial = teamsList.find { it.id == teamId } ?: teamsList.firstOrNull()
+    val filteredTeams = remember(teamsList, selectedCategory) {
+        teamsList.filter { team ->
+            team.category.equals(selectedCategory, ignoreCase = true)
+        }
+    }
+
+    LaunchedEffect(filteredTeams) {
+        if (selectedTeam == null || !filteredTeams.contains(selectedTeam)) {
+            val initial = filteredTeams.find { it.id == teamId } ?: filteredTeams.firstOrNull()
             selectedTeam = initial
             initial?.id?.let { viewModel.loadPlayersByTeam(it) }
         }
@@ -116,7 +126,37 @@ fun PlayersScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Desplegable superior para seleccionar el equipo del modo actual
+            // 1. FILTRO DE CATEGORÍAS (Primero antes que el selector de equipo)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TEAM_CATEGORIES.forEach { category ->
+                    val isSelected = selectedCategory.equals(category, ignoreCase = true)
+                    Button(
+                        onClick = {
+                            selectedCategory = category
+                            selectedTeam = null
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isSelected) Color(0xFF1565C0) else LightCardBg,
+                            contentColor = if (isSelected) Color.White else DarkNavy
+                        ),
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = category,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            // Desplegable superior para seleccionar el equipo de la categoría actual
             ExposedDropdownMenuBox(
                 expanded = expandedDropdown,
                 onExpandedChange = { expandedDropdown = !expandedDropdown },
@@ -126,12 +166,12 @@ fun PlayersScreen(
                     value = selectedTeam?.name ?: "Seleccione un equipo",
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Equipo ($mode)") },
+                    label = { Text("Equipo ($selectedCategory)") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedDropdown) },
                     colors = textFieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor()
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                 )
 
                 ExposedDropdownMenu(
@@ -139,13 +179,13 @@ fun PlayersScreen(
                     onDismissRequest = { expandedDropdown = false },
                     modifier = Modifier.background(LightCardBg)
                 ) {
-                    if (teamsList.isEmpty()) {
+                    if (filteredTeams.isEmpty()) {
                         DropdownMenuItem(
-                            text = { Text("No hay equipos en $mode", color = Color.Gray) },
+                            text = { Text("No hay equipos en $selectedCategory", color = Color.Gray) },
                             onClick = { expandedDropdown = false }
                         )
                     } else {
-                        teamsList.forEach { team ->
+                        filteredTeams.forEach { team ->
                             DropdownMenuItem(
                                 text = { Text(team.name, color = DarkNavy, fontWeight = FontWeight.SemiBold) },
                                 onClick = {
@@ -438,7 +478,7 @@ fun PlayerForm(
             OutlinedButton(
                 onClick = onCancel,
                 modifier = Modifier.weight(1f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.Gray)
+                border = BorderStroke(1.dp, Color.Gray)
             ) {
                 Text("Cancelar", color = Color.White)
             }

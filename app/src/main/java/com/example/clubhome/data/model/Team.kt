@@ -11,5 +11,6 @@ data class Team(
     val coach: String? = null,
     @SerialName("group_id") val groupId: String? = null,
     @SerialName("logo_url") val logoUrl: String? = null,
-    @SerialName("created_at") val createdAt: String? = null
+    @SerialName("created_at") val createdAt: String? = null,
+    val category: String = "Sin Categoría"
 )

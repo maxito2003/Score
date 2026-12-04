@@ -59,6 +59,7 @@ fun MatchStatsScreen(
     var selectedTeam by remember { mutableStateOf(1) } // 1 for Home/Team1, 2 for Away/Team2
     var showPosHelpDialog by remember { mutableStateOf(false) }
     var activeDialogCell by remember { mutableStateOf<BaseState?>(null) }
+    var hasDismissedFinishDialog by remember { mutableStateOf(false) }
 
     var liveSeconds by remember { mutableLongStateOf(0L) }
 
@@ -214,9 +215,6 @@ fun MatchStatsScreen(
             val closedRunsTeam1 = team1Lineup.sumOf { p -> p.innings.count { it.isClosedRun } }
             val closedRunsTeam2 = team2Lineup.sumOf { p -> p.innings.count { it.isClosedRun } }
 
-            val currentOpenRuns = if (selectedTeam == 1) openRunsTeam1 else openRunsTeam2
-            val currentClosedRuns = if (selectedTeam == 1) closedRunsTeam1 else closedRunsTeam2
-
             val homeTeamName = currentMatch.homeTeam?.takeIf { it.isNotBlank() } ?: "Local"
             val awayTeamName = currentMatch.awayTeam?.takeIf { it.isNotBlank() } ?: "Visitante"
 
@@ -291,26 +289,256 @@ fun MatchStatsScreen(
                 }
 
                 // MARCADOR LED DE BÉISBOL RETRO EN TIEMPO REAL
-                val activeBatterName = getActiveBatterName(activeLineup, team1Lineup, team2Lineup)
+                val activeBatterIndex = if (selectedTeam == 1) (payload?.team1BatterIndex ?: 0) else (payload?.team2BatterIndex ?: 0)
+                val currentBatterPlayer = activeLineup.getOrNull(activeBatterIndex)
+                val activeBatterName = if (currentBatterPlayer != null && !currentBatterPlayer.name.isBlank() && currentBatterPlayer.name != "Seleccionar") {
+                    val name = if (!currentBatterPlayer.substituteName.isNullOrBlank()) currentBatterPlayer.substituteName else currentBatterPlayer.name
+                    "${currentBatterPlayer.position}. $name"
+                } else {
+                    "Bat #${activeBatterIndex + 1}"
+                }
+
+                val (opposingLineup, opposingPitcherIdx) = if (selectedTeam == 1) {
+                    Pair(team2Lineup, payload?.team2PitcherIndex ?: 0)
+                } else {
+                    Pair(team1Lineup, payload?.team1PitcherIndex ?: 0)
+                }
+
+                val activePitcherIndex = if (opposingPitcherIdx in opposingLineup.indices) {
+                    opposingPitcherIdx
+                } else {
+                    val pos1Index = opposingLineup.indexOfFirst { it.position == "1" }
+                    if (pos1Index != -1) pos1Index else 0
+                }
+
+                val currentPitcherPlayer = opposingLineup.getOrNull(activePitcherIndex)
+                val activePitcherName = if (currentPitcherPlayer != null && !currentPitcherPlayer.name.isBlank() && currentPitcherPlayer.name != "Seleccionar") {
+                    val name = if (!currentPitcherPlayer.substituteName.isNullOrBlank()) currentPitcherPlayer.substituteName else currentPitcherPlayer.name
+                    "${currentPitcherPlayer.position}. $name"
+                } else {
+                    "Pit #${activePitcherIndex + 1}"
+                }
+
+                val tableHorizontalScrollState = rememberScrollState()
 
                 BaseballScoreboard(
                     homeTeamName = homeTeamName,
                     awayTeamName = awayTeamName,
                     team1Lineup = team1Lineup,
                     team2Lineup = team2Lineup,
+                    team1Runs = closedRunsTeam1,
+                    team2Runs = closedRunsTeam2,
                     team1Hits = payload?.team1Lineup?.sumOf { p -> p.innings.count { it.playType in listOf("H1", "H2", "H3", "HR") } } ?: currentMatch.hits,
                     team2Hits = payload?.team2Lineup?.sumOf { p -> p.innings.count { it.playType in listOf("H1", "H2", "H3", "HR") } } ?: 0,
                     team1Errors = currentMatch.errors,
                     team2Errors = 0,
+                    homeRuns = currentMatch.homeRuns,
+                    pitchCount = payload?.pitchCount ?: 0,
+                    currentInning = payload?.currentInning ?: 1,
                     totalInnings = totalInnings,
                     balls = payload?.balls ?: 0,
                     strikes = payload?.strikes ?: 0,
-                    outs = payload?.outs ?: currentMatch.outs,
+                    outs = maxOf(currentMatch.outs, payload?.outs ?: 0),
                     activeBatterName = activeBatterName,
+                    activePitcherName = activePitcherName,
                     homeRunMessage = payload?.homeRunMessage,
                     homeRunTimestamp = payload?.homeRunTimestamp ?: 0L,
                     isCoachMode = false
                 )
+
+                // TABLA RESUMEN DE ENTRADAS (BOX SCORE) - SOLO EN VIVO
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color.White,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, CardBorderColor)
+                ) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "INNING",
+                                color = DarkNavy,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.width(130.dp)
+                            )
+                            Row(modifier = Modifier.horizontalScroll(tableHorizontalScrollState)) {
+                                for (i in 1..totalInnings) {
+                                    Box(
+                                        modifier = Modifier.width(CELL_SIZE),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("$i", color = DarkNavy, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.width(100.dp),
+                                horizontalArrangement = Arrangement.SpaceAround
+                            ) {
+                                Text("R", color = DarkNavy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("H", color = DarkNavy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("E", color = DarkNavy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        HorizontalDivider(color = CardBorderColor, modifier = Modifier.padding(vertical = 4.dp))
+
+                        // Team 1 (Home)
+                        val t1Hits = payload?.team1Lineup?.sumOf { p -> p.innings.count { it.playType in listOf("H1", "H2", "H3", "HR") } } ?: currentMatch.hits
+                        val t1Errors = currentMatch.errors
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = homeTeamName,
+                                color = DarkNavy,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.width(130.dp)
+                            )
+                            Row(modifier = Modifier.horizontalScroll(tableHorizontalScrollState)) {
+                                for (inningIdx in 0 until totalInnings) {
+                                    val runsInInning = team1Lineup.sumOf { p ->
+                                        val st = p.innings.getOrNull(inningIdx)
+                                        if (st != null && st.isClosedRun) 1 else 0
+                                    }
+                                    Box(
+                                        modifier = Modifier.width(CELL_SIZE),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "$runsInInning",
+                                            color = if (runsInInning > 0) Color(0xFF2E7D32) else Color.Gray,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.width(100.dp),
+                                horizontalArrangement = Arrangement.SpaceAround
+                            ) {
+                                Text("$closedRunsTeam1", color = DarkNavy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("$t1Hits", color = DarkNavy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("$t1Errors", color = DarkNavy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        // Team 2 (Away)
+                        val t2Hits = payload?.team2Lineup?.sumOf { p -> p.innings.count { it.playType in listOf("H1", "H2", "H3", "HR") } } ?: 0
+                        val t2Errors = 0
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = awayTeamName,
+                                color = DarkNavy,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.width(130.dp)
+                            )
+                            Row(modifier = Modifier.horizontalScroll(tableHorizontalScrollState)) {
+                                for (inningIdx in 0 until totalInnings) {
+                                    val runsInInning = team2Lineup.sumOf { p ->
+                                        val st = p.innings.getOrNull(inningIdx)
+                                        if (st != null && st.isClosedRun) 1 else 0
+                                    }
+                                    Box(
+                                        modifier = Modifier.width(CELL_SIZE),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "$runsInInning",
+                                            color = if (runsInInning > 0) Color(0xFF2E7D32) else Color.Gray,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.width(100.dp),
+                                horizontalArrangement = Arrangement.SpaceAround
+                            ) {
+                                Text("$closedRunsTeam2", color = DarkNavy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("$t2Hits", color = DarkNavy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("$t2Errors", color = DarkNavy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                // Resumen de Desglose de Partido Finalizado (aparece tras cerrar el diálogo de victoria)
+                if (currentMatch.status == "FINISHED" && hasDismissedFinishDialog) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = LightCardBg),
+                        border = BorderStroke(1.dp, CardBorderColor),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "📊 Desglose de Jugadores y Home Runs",
+                                color = DarkNavy,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+
+                            val hrPlayersTeam1 = team1Lineup.filter { player -> player.innings.any { it.playType == "HR" } }
+                            val hrPlayersTeam2 = team2Lineup.filter { player -> player.innings.any { it.playType == "HR" } }
+
+                            if (hrPlayersTeam1.isNotEmpty() || hrPlayersTeam2.isNotEmpty()) {
+                                Text(
+                                    text = "⚾ Jugadores con Home Run (HR):",
+                                    color = Color(0xFFE53935),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+
+                                hrPlayersTeam1.forEach { p ->
+                                    val hrCount = p.innings.count { it.playType == "HR" }
+                                    Text(
+                                        text = "• ${p.name} ($homeTeamName): $hrCount HR",
+                                        color = DarkNavy,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+
+                                hrPlayersTeam2.forEach { p ->
+                                    val hrCount = p.innings.count { it.playType == "HR" }
+                                    Text(
+                                        text = "• ${p.name} ($awayTeamName): $hrCount HR",
+                                        color = DarkNavy,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = "No se conectaron Home Runs en este partido.",
+                                    color = Color.Gray,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
 
                 // Selector de Equipos (Local vs Visitante)
                 Row(
@@ -363,8 +591,6 @@ fun MatchStatsScreen(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, CardBorderColor)
                 ) {
-                    val tableHorizontalScrollState = rememberScrollState()
-
                     Column {
                         Row(
                             modifier = Modifier
@@ -548,6 +774,68 @@ fun MatchStatsScreen(
                 }
             }
         }
+    }
+
+    // Ventana emergente al terminar el partido para espectadores en vivo
+    if (matchInfo?.status == "FINISHED" && !hasDismissedFinishDialog) {
+        val closedRuns1 = payload?.team1Lineup?.sumOf { p -> p.innings.count { it.isClosedRun } } ?: 0
+        val closedRuns2 = payload?.team2Lineup?.sumOf { p -> p.innings.count { it.isClosedRun } } ?: 0
+        val team1Name = matchInfo?.homeTeam ?: "Local"
+        val team2Name = matchInfo?.awayTeam ?: "Visitante"
+
+        val winnerText = when {
+            closedRuns1 > closedRuns2 -> "¡$team1Name es el Ganador!"
+            closedRuns2 > closedRuns1 -> "¡$team2Name es el Ganador!"
+            else -> "¡El partido terminó en Empate!"
+        }
+
+        AlertDialog(
+            onDismissRequest = { hasDismissedFinishDialog = true },
+            title = {
+                Text("🏆 Partido Terminado", color = DarkNavy, fontWeight = FontWeight.Black, fontSize = 20.sp)
+            },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = winnerText,
+                        color = Color(0xFF2E7D32),
+                        fontWeight = FontWeight.Black,
+                        fontSize = 18.sp,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = "Marcador Final:",
+                        color = Color(0xFF334E68),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        text = "$team1Name $closedRuns1 - $closedRuns2 $team2Name",
+                        color = DarkNavy,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { hasDismissedFinishDialog = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Ver Estadísticas del Partido", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = LightCardBg
+        )
     }
 
     if (showPosHelpDialog) {

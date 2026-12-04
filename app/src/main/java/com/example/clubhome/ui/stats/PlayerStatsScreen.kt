@@ -458,7 +458,7 @@ fun PlayerStatsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Guía de Estadísticas Sultanes",
+                            text = "Guía de Estadísticas Score",
                             color = DarkNavy,
                             fontWeight = FontWeight.Black,
                             fontSize = 18.sp

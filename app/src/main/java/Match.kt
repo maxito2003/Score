@@ -18,7 +18,7 @@ data class Match(
     val runs: Int = 0,
     val hits: Int = 0,
     val errors: Int = 0,
-    val outs: Int = 0,
+    @SerialName("outs") val outs: Int = 0,
     @SerialName("home_runs") val homeRuns: Int = 0,
     @SerialName("duration_seconds") val durationSeconds: Int = 0
 )

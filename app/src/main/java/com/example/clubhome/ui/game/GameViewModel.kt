@@ -29,9 +29,11 @@ class GameViewModel : ViewModel() {
     var matchCode by mutableStateOf<String?>(null)
     var currentMode by mutableStateOf<String?>(null)
 
-    // Conservar los nombres de los equipos
+    // Conservar los nombres e IDs de los equipos
     var team1Name by mutableStateOf("Local")
+    var team1Id by mutableStateOf<String?>(null)
     var team2Name by mutableStateOf("Visitante")
+    var team2Id by mutableStateOf<String?>(null)
 
     var selectedTeam by mutableStateOf(1)
 
@@ -50,9 +52,64 @@ class GameViewModel : ViewModel() {
     val team1Lineup = mutableStateListOf<PlayerLineup>()
     val team2Lineup = mutableStateListOf<PlayerLineup>()
 
-    // Marcador LED (Balls, Strikes)
+    // Marcador LED (Balls, Strikes, Outs, Picheos, Entrada, Orden al Bat)
     var balls by mutableStateOf(0)
     var strikes by mutableStateOf(0)
+    var outs by mutableStateOf(0)
+    var pitchCount by mutableStateOf(0)
+    var currentInning by mutableStateOf(1)
+    var team1BatterIndex by mutableStateOf(0)
+    var team2BatterIndex by mutableStateOf(0)
+    var team1PitcherIndex by mutableStateOf(0)
+    var team2PitcherIndex by mutableStateOf(0)
+
+    fun advanceBatter() {
+        if (selectedTeam == 1) {
+            if (team1Lineup.isNotEmpty()) {
+                team1BatterIndex = (team1BatterIndex + 1) % team1Lineup.size
+            }
+        } else {
+            if (team2Lineup.isNotEmpty()) {
+                team2BatterIndex = (team2BatterIndex + 1) % team2Lineup.size
+            }
+        }
+    }
+
+    fun previousBatter() {
+        if (selectedTeam == 1) {
+            if (team1Lineup.isNotEmpty()) {
+                team1BatterIndex = if (team1BatterIndex - 1 < 0) team1Lineup.size - 1 else team1BatterIndex - 1
+            }
+        } else {
+            if (team2Lineup.isNotEmpty()) {
+                team2BatterIndex = if (team2BatterIndex - 1 < 0) team2Lineup.size - 1 else team2BatterIndex - 1
+            }
+        }
+    }
+
+    fun advancePitcher() {
+        if (selectedTeam == 1) {
+            if (team2Lineup.isNotEmpty()) {
+                team2PitcherIndex = (team2PitcherIndex + 1) % team2Lineup.size
+            }
+        } else {
+            if (team1Lineup.isNotEmpty()) {
+                team1PitcherIndex = (team1PitcherIndex + 1) % team1Lineup.size
+            }
+        }
+    }
+
+    fun previousPitcher() {
+        if (selectedTeam == 1) {
+            if (team2Lineup.isNotEmpty()) {
+                team2PitcherIndex = if (team2PitcherIndex - 1 < 0) team2Lineup.size - 1 else team2PitcherIndex - 1
+            }
+        } else {
+            if (team1Lineup.isNotEmpty()) {
+                team1PitcherIndex = if (team1PitcherIndex - 1 < 0) team1Lineup.size - 1 else team1PitcherIndex - 1
+            }
+        }
+    }
 
     // Evento de Home Run para el Banner LED (dura 8 segundos)
     var homeRunMessage by mutableStateOf<String?>(null)
@@ -66,13 +123,11 @@ class GameViewModel : ViewModel() {
     // Estadísticas Equipo 1
     var team1Hits by mutableStateOf(0)
     var team1Errors by mutableStateOf(0)
-    var team1Outs by mutableStateOf(0)
     var team1HomeRuns by mutableStateOf(0)
 
     // Estadísticas Equipo 2
     var team2Hits by mutableStateOf(0)
     var team2Errors by mutableStateOf(0)
-    var team2Outs by mutableStateOf(0)
     var team2HomeRuns by mutableStateOf(0)
 
     init {
@@ -185,7 +240,7 @@ class GameViewModel : ViewModel() {
                     runs = totalRuns,
                     hits = team1Hits + team2Hits,
                     errors = team1Errors + team2Errors,
-                    outs = team1Outs + team2Outs,
+                    outs = outs,
                     homeRuns = team1HomeRuns + team2HomeRuns,
                     durationSeconds = elapsedSeconds.toInt()
                 )
@@ -290,22 +345,32 @@ class GameViewModel : ViewModel() {
         currentMode = null
         activeChannelCode = null
 
-        // Resetear nombres por defecto
+        // Resetear nombres por defecto e IDs
         team1Name = "Local"
+        team1Id = null
         team2Name = "Visitante"
+        team2Id = null
 
         resetTimer()
         totalInnings = 10
 
         team1Hits = 0
         team1Errors = 0
-        team1Outs = 0
         team1HomeRuns = 0
 
         team2Hits = 0
         team2Errors = 0
-        team2Outs = 0
         team2HomeRuns = 0
+
+        balls = 0
+        strikes = 0
+        outs = 0
+        pitchCount = 0
+        currentInning = 1
+        team1BatterIndex = 0
+        team2BatterIndex = 0
+        team1PitcherIndex = 0
+        team2PitcherIndex = 0
 
         // Forzar reconstrucción explícita de las alineaciones desde cero
         initializeLineups(forceReset = true)
